@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<body>
+  <input id="key" type="password" placeholder="Gemini API Key" oninput="localStorage.setItem('gemini_key', this.value)">
+  <br><br>
+  <input id="question" size="50" placeholder="6-mark question (and exam board if relevant)...">
+  <br><br>
+  <textarea id="markscheme" rows="3" cols="50" placeholder="Mark scheme / key points (optional)..."></textarea>
+  <br><br>
+  <textarea id="answer" rows="6" cols="50" placeholder="Paste your 6-mark answer here..."></textarea>
+  <br>
+  <button onclick="markQuestion()">Mark Answer</button>
+  <pre id="output" style="white-space: pre-wrap;"></pre>
+
+  <script>
+    const keyInput = document.getElementById('key');
+    keyInput.value = localStorage.getItem('gemini_key') || '';
+
+    async function markQuestion() {
+      const q = document.getElementById('question').value;
+      const ms = document.getElementById('markscheme').value;
+      const ans = document.getElementById('answer').value;
+      const output = document.getElementById('output');
+
+      output.textContent = "Marking...";
+
+      const systemPrompt = `You are a strict UK GCSE examiner marking a 6-mark extended response.
+Grade out of 6 using GCSE level descriptors:
+- Level 1 (1-2 marks): Basic points, limited links or structure.
+- Level 2 (3-4 marks): Clear points with some explanation, logic, or comparison.
+- Level 3 (5-6 marks): Detailed, well-structured, logically linked points covering all key parts of the question.
+
+Return:
+1. Mark: X / 6 (and Level 1, 2, or 3)
+2. What earned marks
+3. What is missing for 6/6
+4. A quick model upgrade for the weak spots`;
+
+      const userPrompt = `Question: ${q}\nMark scheme notes: ${ms || "Use standard GCSE criteria"}\nStudent answer: ${ans}`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keyInput.value}`;
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ parts: [{ text: userPrompt }] }]
+        })
+      });
+
+      const data = await response.json();
+      output.textContent = data.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(data, null, 2);
+    }
+  </script>
+</body>
+</html>
